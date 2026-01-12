@@ -1,0 +1,8 @@
+node_modules/
+dist/
+ipfs-data/
+.worktrees/
+*.log
+.env
+.DS_Store
+coverage/
