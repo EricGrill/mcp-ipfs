@@ -178,8 +178,9 @@ export class JobManager {
     // Wait for completion using promise-based approach
     await job.completionPromise;
 
-    // Return result or undefined for failed jobs
-    return job.status === 'completed' ? job.result : undefined;
+    // Re-fetch job to get updated status (TypeScript can't track mutation during await)
+    const completedJob = this.jobs.get(jobId);
+    return completedJob?.status === 'completed' ? completedJob.result : undefined;
   }
 
   cancel(jobId: string): boolean {
