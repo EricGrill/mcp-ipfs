@@ -33,4 +33,13 @@ describe('Config', () => {
     expect(config.persistence.path).toBe('/custom/path');
     expect(config.jobs.maxConcurrent).toBe(5);
   });
+
+  it('MCP_IPFS_JOBS_TIMEOUT overrides timeout without losing maxConcurrent', async () => {
+    process.env.MCP_IPFS_JOBS_TIMEOUT = '60000';
+
+    const config = await loadConfig();
+
+    expect(config.jobs.defaultTimeout).toBe(60000);
+    expect(config.jobs.maxConcurrent).toBe(3); // Default value should be preserved
+  });
 });

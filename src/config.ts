@@ -64,6 +64,7 @@ export async function loadConfig(configPath?: string): Promise<Config> {
 
   if (process.env.MCP_IPFS_JOBS_TIMEOUT) {
     envOverrides.jobs = {
+      ...(fileConfig as Record<string, unknown>).jobs as object,
       ...envOverrides.jobs as object,
       defaultTimeout: parseInt(process.env.MCP_IPFS_JOBS_TIMEOUT, 10),
     };
