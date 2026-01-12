@@ -32,7 +32,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const pin = args.pin !== false;
         const bytes = new TextEncoder().encode(content);
         const cid = await backend.add(bytes, { pin });
-        return { cid: cid.toString() };
+        return { cid: cid.toString(), pinned: pin };
       },
     },
 
@@ -56,7 +56,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const cid = CID.parse(cidStr);
         const bytes = await backend.get(cid);
         const content = new TextDecoder().decode(bytes);
-        return { content };
+        return { cid: cidStr, content, size: bytes.length };
       },
     },
 
@@ -82,7 +82,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const cidStr = args.cid as string;
         const cid = CID.parse(cidStr);
         await backend.pin(cid);
-        return { success: true, cid: cidStr };
+        return { cid: cidStr, pinned: true };
       },
     },
 
@@ -105,7 +105,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const cidStr = args.cid as string;
         const cid = CID.parse(cidStr);
         await backend.unpin(cid);
-        return { success: true, cid: cidStr };
+        return { cid: cidStr, unpinned: true };
       },
     },
 
@@ -130,7 +130,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         for await (const pin of backend.listPins(type)) {
           pins.push({ cid: pin.cid, type: pin.type });
         }
-        return { pins };
+        return { pins, count: pins.length };
       },
     },
 
@@ -161,7 +161,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const content = args.content as string;
         const bytes = new TextEncoder().encode(content);
         await backend.mfsWrite(path, bytes);
-        return { success: true, path };
+        return { path, written: true, size: bytes.length };
       },
     },
 
@@ -184,7 +184,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const path = args.path as string;
         const bytes = await backend.mfsRead(path);
         const content = new TextDecoder().decode(bytes);
-        return { content, path };
+        return { path, content, size: bytes.length };
       },
     },
 
@@ -213,7 +213,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
             type: entry.type,
           });
         }
-        return { path, entries };
+        return { path, entries, count: entries.length };
       },
     },
 
@@ -240,7 +240,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const path = args.path as string;
         const parents = args.parents === true;
         await backend.mfsMkdir(path, { parents });
-        return { success: true, path };
+        return { path, created: true };
       },
     },
 
@@ -267,7 +267,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const path = args.path as string;
         const recursive = args.recursive === true;
         await backend.mfsRm(path, { recursive });
-        return { success: true, path };
+        return { path, removed: true };
       },
     },
 
@@ -341,7 +341,7 @@ export function registerContentTools(context: ServerContext): Tool[] {
         const path = args.path as string | undefined;
         const cid = CID.parse(cidStr);
         const data = await backend.dagGet(cid, path);
-        return { data };
+        return { cid: cidStr, data };
       },
     },
   ];
