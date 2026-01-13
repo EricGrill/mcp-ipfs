@@ -26,7 +26,7 @@
   <img src="https://img.shields.io/badge/MCP-compatible-brightgreen.svg" alt="MCP Compatible" />
   <img src="https://img.shields.io/badge/IPFS-Helia-blue.svg" alt="IPFS: Helia" />
   <img src="https://img.shields.io/badge/TypeScript-5.0+-3178c6.svg" alt="TypeScript 5.0+" />
-  <img src="https://img.shields.io/badge/tools-30+-orange.svg" alt="Tools: 30+" />
+  <img src="https://img.shields.io/badge/tools-34-orange.svg" alt="Tools: 34" />
 </p>
 
 ---
@@ -60,7 +60,7 @@ Built on [Helia](https://github.com/ipfs/helia) (the modern JavaScript IPFS impl
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/mcp-ipfs.git
+git clone https://github.com/EricGrill/mcp-ipfs.git
 cd mcp-ipfs
 
 # Install dependencies
@@ -207,16 +207,9 @@ Repository size: 45.2 MB
 
 | Tool | Description |
 |------|-------------|
-| `dht_findpeer` | Find addresses for peer ID |
-| `dht_findprovs` | Find providers for CID |
-| `dht_provide` | Announce content availability |
-
-### Configuration Tools
-
-| Tool | Description |
-|------|-------------|
-| `config_get` | Read configuration value |
-| `config_set` | Update configuration value |
+| `dht_find_peer` | Find addresses for peer ID via DHT |
+| `dht_find_providers` | Find peers providing a CID (configurable limit) |
+| `dht_provide` | Announce content availability to the network |
 
 ### Job Tools
 
