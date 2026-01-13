@@ -2,16 +2,22 @@ import { createHelia } from 'helia';
 import { unixfs } from '@helia/unixfs';
 import { mfs } from '@helia/mfs';
 import { dagCbor } from '@helia/dag-cbor';
+import { ipns } from '@helia/ipns';
+import { generateKeyPair, privateKeyFromProtobuf, privateKeyToProtobuf } from '@libp2p/crypto/keys';
 import { LevelBlockstore } from 'blockstore-level';
 import { MemoryBlockstore } from 'blockstore-core';
 import { LevelDatastore } from 'datastore-level';
 import { MemoryDatastore } from 'datastore-core';
+import { Key } from 'interface-datastore';
 import { CID } from 'multiformats/cid';
+import { peerIdFromPublicKey } from '@libp2p/peer-id';
 import { readFile } from 'node:fs/promises';
 import type { Helia } from '@helia/interface';
 import type { UnixFS } from '@helia/unixfs';
 import type { MFS } from '@helia/mfs';
 import type { DAGCBOR } from '@helia/dag-cbor';
+import type { IPNS } from '@helia/ipns';
+import type { PrivateKey } from '@libp2p/interface';
 import type { Blockstore } from 'interface-blockstore';
 import type { Datastore } from 'interface-datastore';
 
@@ -42,10 +48,12 @@ export class HeliaBackend implements IPFSBackend {
   private unixFs: UnixFS | null = null;
   private mfsFs: MFS | null = null;
   private dagCborFs: DAGCBOR | null = null;
+  private ipnsFs: IPNS | null = null;
   private blockstore: Blockstore | null = null;
   private datastore: Datastore | null = null;
   private running = false;
   private readonly options: HeliaBackendOptions;
+  private static readonly IPNS_KEY_PREFIX = '/ipns-keys/';
 
   constructor(options: HeliaBackendOptions) {
     this.options = options;
@@ -74,6 +82,7 @@ export class HeliaBackend implements IPFSBackend {
     this.unixFs = unixfs(this.helia);
     this.mfsFs = mfs(this.helia);
     this.dagCborFs = dagCbor(this.helia);
+    this.ipnsFs = ipns(this.helia);
 
     this.running = true;
   }
@@ -86,6 +95,7 @@ export class HeliaBackend implements IPFSBackend {
     this.unixFs = null;
     this.mfsFs = null;
     this.dagCborFs = null;
+    this.ipnsFs = null;
     this.blockstore = null;
     this.datastore = null;
     this.running = false;
@@ -201,17 +211,86 @@ export class HeliaBackend implements IPFSBackend {
     }
   }
 
-  // IPNS methods - basic implementation
+  // IPNS key management helpers
+  private async getOrCreateKey(keyName: string): Promise<PrivateKey> {
+    this.ensureRunning();
+    const datastoreKey = new Key(`${HeliaBackend.IPNS_KEY_PREFIX}${keyName}`);
+
+    try {
+      // Try to load existing key
+      const keyBytes = await this.datastore!.get(datastoreKey);
+      return privateKeyFromProtobuf(keyBytes);
+    } catch {
+      // Key doesn't exist, create new one
+      const privateKey = await generateKeyPair('Ed25519');
+      const keyBytes = privateKeyToProtobuf(privateKey);
+      await this.datastore!.put(datastoreKey, keyBytes);
+      return privateKey;
+    }
+  }
+
+  private async getSelfKey(): Promise<PrivateKey> {
+    // Use the node's peerId private key for 'self'
+    // Fall back to creating a 'self' key in datastore
+    return this.getOrCreateKey('self');
+  }
+
+  // IPNS methods
   async publishIPNS(cid: CID, key?: string): Promise<string> {
-    throw new Error('IPNS publish not yet implemented');
+    this.ensureRunning();
+
+    const keyName = key || 'self';
+    const privateKey = keyName === 'self'
+      ? await this.getSelfKey()
+      : await this.getOrCreateKey(keyName);
+
+    // Publish to IPNS
+    await this.ipnsFs!.publish(privateKey, cid);
+
+    // Return the IPNS name (peer ID derived from public key)
+    const peerId = peerIdFromPublicKey(privateKey.publicKey);
+    return `/ipns/${peerId.toString()}`;
   }
 
   async resolveIPNS(name: string): Promise<CID> {
-    throw new Error('IPNS resolve not yet implemented');
+    this.ensureRunning();
+
+    // Parse the IPNS name - accept both /ipns/... and raw peer ID
+    const peerIdStr = name.startsWith('/ipns/') ? name.slice(6) : name;
+    const { peerIdFromString } = await import('@libp2p/peer-id');
+    const peerId = peerIdFromString(peerIdStr);
+
+    // For Ed25519 peer IDs, the public key is embedded inline
+    // For other types, we need to have the key stored locally
+    if (!peerId.publicKey) {
+      throw new Error('Cannot resolve IPNS name: peer ID does not contain embedded public key. Only Ed25519 IPNS names are supported for external resolution.');
+    }
+
+    // Resolve the IPNS name using the embedded public key
+    const result = await this.ipnsFs!.resolve(peerId.publicKey);
+    return result.cid;
   }
 
   async listIPNSKeys(): Promise<Array<{ name: string; id: string }>> {
-    throw new Error('IPNS key listing not yet implemented');
+    this.ensureRunning();
+
+    const keys: Array<{ name: string; id: string }> = [];
+
+    // Iterate through all stored keys with the IPNS prefix
+    for await (const entry of this.datastore!.query({ prefix: HeliaBackend.IPNS_KEY_PREFIX })) {
+      const keyPath = entry.key.toString();
+      const keyName = keyPath.slice(HeliaBackend.IPNS_KEY_PREFIX.length);
+      try {
+        const keyBytes = await this.datastore!.get(entry.key);
+        const privateKey = privateKeyFromProtobuf(keyBytes);
+        const peerId = peerIdFromPublicKey(privateKey.publicKey);
+        keys.push({ name: keyName, id: peerId.toString() });
+      } catch {
+        // Skip invalid keys
+      }
+    }
+
+    return keys;
   }
 
   // MFS operations
@@ -345,16 +424,36 @@ export class HeliaBackend implements IPFSBackend {
     await this.helia!.gc();
   }
 
-  // DHT operations - not yet implemented
+  // DHT operations
   async findPeer(peerId: string): Promise<string[]> {
-    throw new Error('DHT findPeer not yet implemented');
+    this.ensureRunning();
+    const { peerIdFromString } = await import('@libp2p/peer-id');
+    const id = peerIdFromString(peerId);
+
+    // Use libp2p's peer routing to find the peer
+    const peerInfo = await this.helia!.libp2p.peerRouting.findPeer(id);
+    return peerInfo.multiaddrs.map((ma) => ma.toString());
   }
 
-  async *findProviders(cid: CID): AsyncIterable<PeerInfo> {
-    throw new Error('DHT findProviders not yet implemented');
+  async *findProviders(cid: CID, limit: number = 20): AsyncIterable<PeerInfo> {
+    this.ensureRunning();
+
+    let count = 0;
+    for await (const provider of this.helia!.libp2p.contentRouting.findProviders(cid)) {
+      if (count >= limit) break;
+
+      yield {
+        peerId: provider.id.toString(),
+        agentVersion: 'unknown',
+        protocolVersion: 'unknown',
+        addresses: provider.multiaddrs.map((ma) => ma.toString()),
+      };
+      count++;
+    }
   }
 
   async provide(cid: CID): Promise<void> {
-    throw new Error('DHT provide not yet implemented');
+    this.ensureRunning();
+    await this.helia!.libp2p.contentRouting.provide(cid);
   }
 }

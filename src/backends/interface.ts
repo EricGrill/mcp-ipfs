@@ -100,6 +100,6 @@ export interface IPFSBackend {
 
   // DHT
   findPeer(peerId: string): Promise<string[]>;
-  findProviders(cid: CID): AsyncIterable<PeerInfo>;
+  findProviders(cid: CID, limit?: number): AsyncIterable<PeerInfo>;
   provide(cid: CID): Promise<void>;
 }

@@ -12,6 +12,8 @@ import { JobManager } from './jobs/manager.js';
 import { registerContentTools } from './tools/content.js';
 import { registerNodeTools } from './tools/node.js';
 import { registerJobTools } from './tools/jobs.js';
+import { registerIPNSTools } from './tools/ipns.js';
+import { registerDHTTools } from './tools/dht.js';
 
 export interface Tool {
   definition: MCPTool;
@@ -58,6 +60,8 @@ export async function createServer(config: Config): Promise<{ server: Server; co
     ...registerContentTools(context),
     ...registerNodeTools(context),
     ...registerJobTools(context),
+    ...registerIPNSTools(context),
+    ...registerDHTTools(context),
   ];
 
   // Handle list tools request

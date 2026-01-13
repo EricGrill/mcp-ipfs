@@ -12,35 +12,40 @@
     "test:watch": "vitest",
     "lint": "eslint src --ext .ts"
   },
-  "keywords": ["mcp", "ipfs", "helia", "claude"],
+  "keywords": [
+    "mcp",
+    "ipfs",
+    "helia",
+    "claude"
+  ],
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
-    "helia": "^5.0.0",
-    "@helia/unixfs": "^4.0.0",
-    "@helia/mfs": "^4.0.0",
-    "@helia/ipns": "^8.0.0",
-    "@helia/dag-cbor": "^4.0.0",
-    "@helia/dag-json": "^4.0.0",
-    "@libp2p/bootstrap": "^11.0.0",
-    "@libp2p/identify": "^3.0.0",
     "@chainsafe/libp2p-noise": "^16.0.0",
     "@chainsafe/libp2p-yamux": "^7.0.0",
+    "@helia/dag-cbor": "^4.0.0",
+    "@helia/dag-json": "^4.0.0",
+    "@helia/ipns": "^8.2.4",
+    "@helia/mfs": "^4.0.0",
+    "@helia/unixfs": "^4.0.0",
+    "@libp2p/bootstrap": "^11.0.0",
+    "@libp2p/identify": "^3.0.0",
     "@libp2p/tcp": "^10.0.0",
+    "@modelcontextprotocol/sdk": "^1.0.0",
     "blockstore-level": "^2.0.0",
     "datastore-level": "^11.0.0",
+    "helia": "^5.0.0",
     "multiformats": "^13.0.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^5.6.0",
-    "vitest": "^2.0.0",
-    "eslint": "^9.0.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
-    "@typescript-eslint/parser": "^8.0.0"
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^9.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.0.0"
   }
 }
